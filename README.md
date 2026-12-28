@@ -10,13 +10,20 @@ Even Hub apps are written in TypeScript and run inside the Even Realities phone 
 
 ## Status
 
-Version 0.1.0 on GitHub. Not yet published to npm. Beta, not certified.
+Version 0.1.0 is live on GitHub and [npm](https://www.npmjs.com/package/ai-glasses-stop-authority). Beta, not certified.
 
 Nothing here is tested on physical glasses. The Even Hub adapter is checked against the official Even Hub simulator 0.9.5 only. The MemoMind, Even Realities G2, MentraOS and Brilliant Labs adapters are stubs and are not tested on hardware.
 
 ## Try it
 
-From a checkout of this package:
+Install from [npm](https://www.npmjs.com/package/ai-glasses-stop-authority) and run the conformance check:
+
+```bash
+npm install ai-glasses-stop-authority
+npx ai-glasses-stop conform
+```
+
+Or run it from a checkout of this package:
 
 ```bash
 npm install
@@ -96,6 +103,15 @@ The Even Hub adapter maps a long press to `pause_capture` and a double tap to `h
 4. `consent_withdrawal_blocks_capture`
 5. `reload_preserves_stop_state`
 6. `fail_closed_on_fault`
+
+After installing from npm:
+
+```bash
+npx ai-glasses-stop conform
+npx ai-glasses-stop conform --adapter even-hub
+```
+
+From a built checkout:
 
 ```bash
 node dist/src/cli.js conform

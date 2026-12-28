@@ -2,7 +2,7 @@
 
 ## 0.1.0 (December 27, 2026)
 
-First release of the TypeScript companion. Version 0.1.0 on GitHub. Not yet published to npm.
+First release of the TypeScript companion. Version 0.1.0 is live on GitHub and [npm](https://www.npmjs.com/package/ai-glasses-stop-authority). Install with `npm install ai-glasses-stop-authority` and run `npx ai-glasses-stop conform`.
 
 - Three-state machine: `ACTIVE`, `CAPTURE_PAUSED`, `HARD_STOP`. Anyone can pause capture or pull the hard stop. Only the named stop owner can resume or lift.
 - Consent gate for camera, microphone, recording and upload, with expiry and withdrawal.
