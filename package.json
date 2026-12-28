@@ -27,7 +27,7 @@
     }
   },
   "bin": {
-    "ai-glasses-stop": "./dist/cli.js"
+    "ai-glasses-stop": "dist/cli.js"
   },
   "files": [
     "dist/src",
