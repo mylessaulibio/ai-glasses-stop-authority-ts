@@ -41,7 +41,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/emit-cli.mjs",
     "pretest": "npm run build",
-    "test": "node --test \"dist/test/*.test.js\"",
+    "test": "node scripts/run-tests.mjs",
     "conform": "node dist/cli.js conform",
     "demo": "node dist/cli.js demo",
     "example": "node dist/examples/field-inspection-checklist.js",
