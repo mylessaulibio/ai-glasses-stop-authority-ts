@@ -1,0 +1,57 @@
+# Publish to npm on a version tag such as v0.1.0, using npm Trusted Publishing (OIDC).
+# Do not add an npm token to this repository. Configure a trusted publisher on npmjs.com first:
+#   Package: ai-glasses-stop-authority
+#   Publisher: GitHub Actions
+#   Workflow filename: publish.yml
+#   Environment name: npm (optional)
+# Trusted Publishing needs npm 11.5.1 or later and Node 22.14 or later.
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Update npm for trusted publishing
+        run: npm install -g npm@latest
+
+      - name: Check tag matches package version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          tag="${tag#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "Tag version $tag does not match package version $pkg"
+            exit 1
+          fi
+
+      - name: Install
+        run: npm ci
+
+      - name: Build and test
+        run: npm test
+
+      - name: Check package contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm
+        run: npm publish --provenance --access public

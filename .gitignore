@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tgz
+.glasses_stop/
+.glasses_stop_demo/
+.glasses_stop_conform/
+.glasses_stop_inspection/
+*.jsonl
+!examples/notional-session.jsonl
+.DS_Store
+.glasses_stop_conform_live/

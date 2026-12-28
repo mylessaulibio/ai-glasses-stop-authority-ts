@@ -1,0 +1,62 @@
+{
+  "name": "ai-glasses-stop-authority",
+  "version": "0.1.0",
+  "description": "TypeScript companion for ai-glasses-stop-authority. Stop control, consent gating and agent action cutoff for AI glasses apps, with a hash-chained audit log that stop-authority verify-log checks.",
+  "license": "MIT",
+  "type": "module",
+  "author": "Myles Saulibio",
+  "keywords": [
+    "ai-glasses",
+    "smart-glasses",
+    "wearables",
+    "even-hub",
+    "kill-switch",
+    "stop-authority",
+    "consent",
+    "ai-agents"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "bin": {
+    "ai-glasses-stop": "./dist/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "dist/cli.js",
+    "dist/examples",
+    "examples/field-inspection-checklist.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/emit-cli.mjs",
+    "pretest": "npm run build",
+    "test": "node --test \"dist/test/*.test.js\"",
+    "conform": "node dist/cli.js conform",
+    "demo": "node dist/cli.js demo",
+    "example": "node dist/examples/field-inspection-checklist.js",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "typescript": "^5.6.0"
+  },
+  "homepage": "https://github.com/mylessaulibio/ai-glasses-stop-authority-ts",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mylessaulibio/ai-glasses-stop-authority-ts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mylessaulibio/ai-glasses-stop-authority-ts/issues"
+  }
+}
