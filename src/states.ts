@@ -8,6 +8,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { winRetryRename } from "./audit.js";
 import { pyFloat, pyDumpsSorted } from "./canonical.js";
 
 export type GlassesState = "ACTIVE" | "CAPTURE_PAUSED" | "HARD_STOP";
@@ -39,7 +40,7 @@ export function atomicWriteJson(file: string, data: unknown): void {
     } finally {
       fs.closeSync(fd);
     }
-    fs.renameSync(tmp, file);
+    winRetryRename(tmp, file);
   } catch (err) {
     try { fs.unlinkSync(tmp); } catch { /* ignore */ }
     throw err;
@@ -53,7 +54,15 @@ export class StateStore {
     const base: StateRecord = { state: null, beforeHardStop: null, changedBy: "", reason: "", ts: 0,
       readable: true, missing: false, problem: "" };
     if (!fs.existsSync(this.path)) {
-      return { ...base, missing: true, problem: "state file missing" };
+      try {
+        fs.lstatSync(this.path);
+        return { ...base, readable: false, problem: "state file unreadable: broken link" };
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+          return { ...base, missing: true, problem: "state file missing" };
+        }
+        return { ...base, readable: false, problem: `state file unreadable: ${(err as Error).constructor.name}` };
+      }
     }
     try {
       const data = JSON.parse(fs.readFileSync(this.path, "utf8"));

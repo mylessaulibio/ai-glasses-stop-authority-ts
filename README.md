@@ -10,7 +10,7 @@ Even Hub apps are written in TypeScript and run inside the Even Realities phone 
 
 ## Status
 
-Version 0.1.0 is live on GitHub and [npm](https://www.npmjs.com/package/ai-glasses-stop-authority). Beta, not certified.
+Version 0.1.1 is live on GitHub and [npm](https://www.npmjs.com/package/ai-glasses-stop-authority). Beta, not certified.
 
 Nothing here is tested on physical glasses. The Even Hub adapter is checked against the official Even Hub simulator 0.9.5 only. The MemoMind, Even Realities G2, MentraOS and Brilliant Labs adapters are stubs and are not tested on hardware.
 
@@ -200,6 +200,34 @@ Tests use the Node.js built-in test runner. The cross-check with Python `stop-au
 
 - It controls only what is routed through it. A vendor's own firmware, a separate phone app or a cloud service that never calls the gate is outside its reach.
 - The built-in stop-authority guard covers the allowlist, approvals, the kill file and the shared log. Cost caps from Python `stop-authority` are not included.
+- From 0.1.1, a stop writes a unique stop marker, `<state_dir>/<agent_id>.stop.hold.<id>`, before taking any lock, matching Python `stop-authority` 0.2.5. The older plain marker `<state_dir>/<agent_id>.stop.hold` is still honored. While any marker for that agent is present, the agent is stopped. Only an owner lift removes snapshotted markers, and strict name matching prevents collisions between different agent IDs.
+- From 0.1.1, the kill file alone is not trusted to say the agent is not stopped. If the kill file is missing, or says not stopped, the guard also checks the stop markers and its own log. A kill file with a `lift_id` counts as stopped until the matching `lift` entry is the latest stop or lift in the log; kill files without a `lift_id` (0.1.0 or Python 0.2.4) fall back to checking the latest stop or lift entry. A log that exists but cannot be read or fails its hash check also counts as stopped. A `killed` value that is not true or false counts as stopped.
+- `lift()` returns `true` when it lifts the stop and `false` when a newer stop overtakes it (recording `lift_superseded` in the log and keeping the agent stopped). If a stop marker is a directory, `lift()` refuses before changing any file. If the final log write fails, `lift()` tries to restore the stopped kill file, then throws an error. If the `lift` entry reached the log and the restore also fails, the agent is not stopped. The error says so. Pull the stop again if you still need it.
+- A lift begins when it takes its snapshot of the stop markers. A `kill()` that finished before the snapshot counts as an earlier stop and may be lifted. A `kill()` that is still running at the snapshot, or starts after it, leaves the agent stopped once it finishes. Until it finishes, a `lift()` running at the same time can briefly allow the agent. There are two cases where the stop can be lost:
+  - A crash or power loss ends `kill()` before it finishes. If it had written nothing, there is no stop. If it had written only part of its records, a `lift()` running at the same time can still clear the stop. A crashed `kill()` cannot warn anyone, so check `isKilled()` and pull the stop again if needed.
+  - A long path and a failed log write both prevent a new record while another process holds the switch lock. `kill()` then throws an error, and the agent may not be stopped.
+- Keep the state folder outside the agent's write access. That is the real protection. Whoever can delete or rewrite all of the state files (`<agent_id>.kill.json`, `<agent_id>.stop.hold*` and `<agent_id>.log.jsonl`) can still clear a stop, for example by deleting all of them, or by deleting the markers, rewriting the kill file to say not stopped, and appending a lift entry to the log. The log does not prove who wrote a lift.
+- If the guard log is damaged, the agent stays stopped. From 0.1.1, the owner's `lift()` then raises an error, says the log is damaged, and changes nothing. To recover, copy the damaged log somewhere safe as evidence, put back a good copy of the log from before the damage, then lift again.
+- A stop takes effect at once through its marker, without waiting on any lock. `kill()` then tries the switch lock for at most 0.5 seconds and waits up to 30 seconds for a busy log lock. If the log lock is still busy after that, the marker keeps the agent stopped, but the log has no entry for that stop.
+- Each lock folder (`.tslock`) holds a random owner token. The token is checked before release, reclaim or writing.
+  - Same host and PID namespace: a live process keeps its lock, even past 30 seconds. A process that waits too long for the log lock gives up and does not write to the log. A lock left by a crashed process is reclaimed after 250 ms.
+  - Different hosts or PID namespaces, such as two containers sharing a folder: the package cannot tell whether the lock's owner is still running. A lock older than 30 seconds can be taken, even if its owner is still running. Avoid sharing a state folder this way.
+  - On Linux, a lock recorded under a different boot ID also has to be older than 30 seconds before it can be taken, even if the hostname matches. Two machines can have the same hostname.
+  - A lock folder with no valid owner record is reclaimed after 750 ms.
+  - On Linux, the owner record also stores the process start time, so a crashed lock is still reclaimed after 250 ms if another process now has its PID.
+  - On Windows and macOS, a leftover lock folder can stay if its PID now belongs to another live process. Stop every process that uses the state folder, then remove that `.tslock` folder. Do not remove it while any process may still be using the state folder.
+- `agentId` must be a plain name without path separators or `..`. On Windows, names with characters Windows cannot store (`*`, `?`, `|`, `"`, `<`, `>`, `:`, control characters), a trailing dot or space, or reserved device names (`CON`, `NUL`, `PRN`, `AUX`, `CONIN$`, `CONOUT$`, `COM0` to `COM9`, `LPT0` to `LPT9`, and `COM`/`LPT` with superscript 1, 2 or 3) are also refused. On case-insensitive filesystems (Windows and default macOS), agent IDs that differ only by case share one stop state, so distinct agents in the same state folder must not differ only by case.
+- On Windows, another program can hold the kill file, a stop marker, or a state or consent file open. `lift()` and state or consent saves then retry for up to 1.5 seconds per file.
+  - If `lift()` still cannot finish, it throws an error and the agent stays stopped.
+  - If a state or consent save still fails, the store throws the file error. The controller returns a failed decision for a pause, resume, lift or consent change. For a hard stop, it ignores the failed state save and reports whether the stop itself is in place.
+  - If a consent withdrawal cannot be saved, the controller also tries to pause capture.
+  - The owner's `lift()` clears the read-only setting on regular stop marker files before deleting them.
+- If a long path blocks creating the uniquely named stop marker, `kill()` falls back to the shorter `<agent_id>.stop.hold` marker, and `lift()` also checks the log for a newer stop before recording `lift`.
+- If the log write fails but the stop markers are saved, `kill()` returns without throwing. The caller can check `isKilled()` to see that the agent is stopped.
+- If both kill file writes fail but the marker and the log succeed, `kill()` returns without throwing, and `isKilled()` reports the agent stopped. An older 0.1.0 or Python 0.2.4 reader in a shared folder may not see that stop, because it reads only `<agent_id>.kill.json`.
+- Upgrade every process that shares a state folder at the same time. If a 0.1.0 process lifts a stop made by 0.1.1, the 0.1.0 process allows actions while 0.1.1 processes stay stopped, because 0.1.0 does not remove stop markers.
+- If the state folder cannot be written and no stop has been recorded there yet, a stop cannot be saved. `kill()` then raises an error.
+- The Python and TypeScript packages use the same state folder layout, marker format, `lift_id` format, and hash-chained log format. They can read and lift each other's stops when they take turns. Do not let both write to the same agent's log at the exact same moment, because Node.js has no built-in OS file lock and uses lock folders (`.tslock`) while Python uses OS file locks (`.lock`).
 - Nothing here is tested on physical glasses.
 - It is beta, not certified. It is not legal or compliance advice, and it does not make an app compliant with any recording or consent law.
 

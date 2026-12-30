@@ -284,7 +284,13 @@ export class GlassesStopController {
       return decision(false, "state_write_error", `could not save the lift (${errName(err)})`, "lift", "HARD_STOP");
     }
     try {
-      if (this.killed()) this.stopAuthority.lift(by, reason, ownerKey);
+      if (this.killed()) {
+        const lifted = this.stopAuthority.lift(by, reason, ownerKey);
+        if (!lifted) {
+          try { this.states.write("HARD_STOP", by, "newer stop arrived during lift", target); } catch { /* ignore */ }
+          return decision(false, "lift_superseded", "newer stop arrived during lift; the hard stop stays on", "lift", "HARD_STOP");
+        }
+      }
     } catch (err) {
       const restore = (why: string) => {
         try { this.states.write("HARD_STOP", by, why, target); } catch { /* ignore */ }
