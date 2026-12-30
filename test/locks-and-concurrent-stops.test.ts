@@ -1150,7 +1150,9 @@ test("held lock map treats Bot and bot as the same lock on a case-insensitive fi
     // Same process, other case. On a case-insensitive filesystem this is the same lock.
     relLower = acquireDirLock(lower, { timeoutMs: 300, allowReentrant: true });
     assert.ok(relLower, "bot lock was not treated as the Bot lock already held by this process");
-    assert.equal(fs.existsSync(lower), false, "a second lock folder was created for bot");
+    // List the folder: on a case-insensitive disk, existsSync(lower) also finds the Bot folder.
+    const lockFolders = fs.readdirSync(d).filter((f) => f.toLowerCase() === "bot.kill.tslock");
+    assert.deepEqual(lockFolders, ["Bot.kill.tslock"], "a second lock folder was created for bot");
     relLower();
     assert.equal(fs.existsSync(upper), true, "inner release dropped the outer lock");
     // Still held by the outer acquisition.

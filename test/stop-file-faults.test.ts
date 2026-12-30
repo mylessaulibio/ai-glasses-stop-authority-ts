@@ -56,6 +56,22 @@ test("invalid agentId values are refused", () => {
 for (const otherId of ["bot.stop.hold.x", "bot.stop.hold.123", "bot.stop.hold.1-2-deadbeef", "bot2", "bot.x", "Bot"]) {
   test(`cross-agent isolation: bot never sees or deletes files of ${otherId}`, () => {
     const d = tmp();
+    if (otherId.toLowerCase() === "bot") {
+      fs.writeFileSync(path.join(d, "CaseProbe"), "1");
+      const caseInsensitive = fs.existsSync(path.join(d, "caseprobe"));
+      fs.unlinkSync(path.join(d, "CaseProbe"));
+      if (caseInsensitive) {
+        // Documented: here Bot and bot are one stop state, so a stop on either stops both.
+        const lower = bare(d, "bot");
+        const upper = bare(d, otherId);
+        lower.guard("save_note");
+        upper.kill("x");
+        assert.equal(lower.isKilled(), true);
+        assert.equal(lower.guard("save_note").allowed, false);
+        fs.rmSync(d, { recursive: true, force: true });
+        return;
+      }
+    }
     const bot = bare(d, "bot");
     const other = bare(d, otherId);
     bot.guard("save_note");
@@ -211,8 +227,9 @@ test("symlink, dangling symlink, FIFO, and unreadable valid markers fail closed 
   }
   // FIFO marker (must never block open/read in restoreKillFileFromMarkers)
   const fifo = path.join(d, "g.stop.hold.00170000000000000002-1-00000000000000000000000000000002");
-  const mk = spawnSync("mkfifo", [fifo]);
-  if (mk.status === 0) {
+  // Windows has no FIFO files in a normal folder; Git's mkfifo there does not make one.
+  const hasFifo = process.platform !== "win32" && spawnSync("mkfifo", [fifo]).status === 0;
+  if (hasFifo) {
     assert.equal(s.isKilled(), true);
     assert.equal(s.lift(OWNER), true);
     assert.equal(s.isKilled(), false);
