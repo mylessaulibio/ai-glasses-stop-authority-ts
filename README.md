@@ -10,7 +10,7 @@ Even Hub apps are written in TypeScript and run inside the Even Realities phone 
 
 ## Status
 
-Version 0.1.1 is live on GitHub and [npm](https://www.npmjs.com/package/ai-glasses-stop-authority). Beta, not certified.
+Version 0.1.1 is on GitHub. The [npm package](https://www.npmjs.com/package/ai-glasses-stop-authority) is still 0.1.0 until 0.1.1 is published there. Beta, not certified.
 
 Nothing here is tested on physical glasses. The Even Hub adapter is checked against the official Even Hub simulator 0.9.5 only. The MemoMind, Even Realities G2, MentraOS and Brilliant Labs adapters are stubs and are not tested on hardware.
 
